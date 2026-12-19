@@ -27,11 +27,12 @@ function fail(message, status, origin) {
 async function readBody(request) {
   try { return await request.json(); } catch { return null; }
 }
-function randomSymbol() {
+function randomIndex(length) {
   const value = new Uint32Array(1);
   crypto.getRandomValues(value);
-  return SYMBOLS[value[0] % SYMBOLS.length];
+  return value[0] % length;
 }
+function randomSymbol() { return SYMBOLS[randomIndex(SYMBOLS.length)]; }
 function id() { return crypto.randomUUID(); }
 
 export default {
