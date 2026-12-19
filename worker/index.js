@@ -1,0 +1,128 @@
+const CORS_ORIGINS = new Set([
+  "https://kodokzganz-debug.github.io",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173"
+]);
+const SYMBOLS = ["✦", "♛", "☾", "♦", "⚡", "✧"];
+const DAILY_BONUS = 250;
+const STARTING_CREDITS = 10000;
+
+function response(data, status = 200, origin = "") {
+  const allowedOrigin = CORS_ORIGINS.has(origin) ? origin : "https://kodokzganz-debug.github.io";
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": allowedOrigin,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "86400",
+      "Vary": "Origin"
+    }
+  });
+}
+function fail(message, status, origin) {
+  return response({ ok: false, error: message }, status, origin);
+}
+async function readBody(request) {
+  try { return await request.json(); } catch { return null; }
+}
+function randomSymbol() {
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return SYMBOLS[value[0] % SYMBOLS.length];
+}
+function id() { return crypto.randomUUID(); }
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    if (request.method === "OPTIONS") return response({}, 204, origin);
+    const url = new URL(request.url);
+    const db = env.DB;
+
+    if (request.method === "GET" && url.pathname === "/health") {
+      return response({ ok: true, service: "bnjot777-api", version: "1.0.0", mode: "virtual-credits-only" }, 200, origin);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/games") {
+      const result = await db.prepare("SELECT id, slug, title, category, status FROM games ORDER BY created_at ASC").all();
+      return response({ ok: true, games: result.results || [] }, 200, origin);
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/players/guest") {
+      const playerId = id();
+      const displayName = "Guest-" + playerId.slice(0, 5).toUpperCase();
+      await db.batch([
+        db.prepare("INSERT INTO players (id, display_name) VALUES (?, ?)").bind(playerId, displayName),
+        db.prepare("INSERT INTO wallets (player_id, balance) VALUES (?, ?)").bind(playerId, STARTING_CREDITS),
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'welcome', 'Welcome demo credits')").bind(id(), playerId, STARTING_CREDITS)
+      ]);
+      return response({ ok: true, player: { id: playerId, displayName }, balance: STARTING_CREDITS }, 201, origin);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/wallet") {
+      const playerId = url.searchParams.get("playerId");
+      if (!playerId) return fail("playerId is required", 400, origin);
+      const wallet = await db.prepare("SELECT balance, updated_at FROM wallets WHERE player_id = ?").bind(playerId).first();
+      if (!wallet) return fail("Player not found", 404, origin);
+      return response({ ok: true, wallet }, 200, origin);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/activity") {
+      const playerId = url.searchParams.get("playerId");
+      if (!playerId) return fail("playerId is required", 400, origin);
+      const result = await db.prepare("SELECT id, game_id, wager, payout, result_json, created_at FROM game_sessions WHERE player_id = ? ORDER BY created_at DESC LIMIT 20").bind(playerId).all();
+      return response({ ok: true, sessions: result.results || [] }, 200, origin);
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/daily-bonus") {
+      const body = await readBody(request);
+      const playerId = body && body.playerId;
+      if (!playerId) return fail("playerId is required", 400, origin);
+      const claimDate = new Date().toISOString().slice(0, 10);
+      const claim = await db.prepare("INSERT OR IGNORE INTO daily_claims (player_id, claim_date) VALUES (?, ?)").bind(playerId, claimDate).run();
+      if (!claim.meta || claim.meta.changes !== 1) return fail("Daily bonus already claimed", 409, origin);
+      const txId = id();
+      await db.batch([
+        db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ?").bind(DAILY_BONUS, playerId),
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'daily_bonus', 'Daily demo bonus')").bind(txId, playerId, DAILY_BONUS)
+      ]);
+      const wallet = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
+      return response({ ok: true, bonus: DAILY_BONUS, balance: wallet.balance }, 200, origin);
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/spin") {
+      const body = await readBody(request);
+      const playerId = body && body.playerId;
+      const wager = Number(body && body.wager);
+      if (!playerId) return fail("playerId is required", 400, origin);
+      if (!Number.isInteger(wager) || wager < 50 || wager > 1000 || wager % 50 !== 0) {
+        return fail("Wager must be 50-1000 credits in steps of 50", 400, origin);
+      }
+      const wallet = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
+      if (!wallet) return fail("Player not found", 404, origin);
+      const debit = await db.prepare("UPDATE wallets SET balance = balance - ?, updated_at = datetime('now') WHERE player_id = ? AND balance >= ?").bind(wager, playerId, wager).run();
+      if (!debit.meta || debit.meta.changes !== 1) return fail("Insufficient virtual credits", 409, origin);
+
+      const symbols = [randomSymbol(), randomSymbol(), randomSymbol()];
+      const triple = symbols[0] === symbols[1] && symbols[1] === symbols[2];
+      const pair = symbols[0] === symbols[1] || symbols[1] === symbols[2];
+      const payout = triple ? wager * 8 : pair ? wager * 2 : 0;
+      const sessionId = id();
+      const txs = [
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'wager', 'Nebula Reels demo wager')").bind(id(), playerId, -wager),
+        db.prepare("INSERT INTO game_sessions (id, player_id, game_id, wager, payout, result_json) VALUES (?, ?, 'game-nebula-reels', ?, ?, ?)").bind(sessionId, playerId, wager, payout, JSON.stringify({ symbols, multiplier: triple ? 8 : pair ? 2 : 0 }))
+      ];
+      if (payout > 0) {
+        txs.push(db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ?").bind(payout, playerId));
+        txs.push(db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'payout', 'Nebula Reels demo payout')").bind(id(), playerId, payout));
+      }
+      await db.batch(txs);
+      const updated = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
+      return response({ ok: true, session: { id: sessionId, symbols, wager, payout }, balance: updated.balance }, 200, origin);
+    }
+
+    return fail("Route not found", 404, origin);
+  }
+};
