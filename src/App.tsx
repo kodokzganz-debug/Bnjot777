@@ -27,38 +27,36 @@ useEffect(()=>{localStorage.setItem("bnjot777-credits",String(credits));localSto
 function go(id:string){setTab(id);setMenu(false);document.getElementById(id)?.scrollIntoView({behavior:"smooth"})}
 async function spin(){if(spinning||!apiReady||credits<bet||!playerId)return;setSpinning(true);setNotice("Starting demo round...");try{const r=await fetch(API+"/api/slots/spin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playerId,wager:bet})}),d=await r.json();if(!r.ok)throw Error(d.error||"Spin failed");setGrid(d.session.grid);setWins(d.session.wins||[]);setCredits(d.balance);setHistory(h=>[{id:Date.now(),time:new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),bet:d.session.wager,win:d.session.payout,result:d.session.grid.map((x:string[])=>x.join("")).join(" ")},...h].slice(0,8));setNotice(d.session.payout?"+"+fmt(d.session.payout)+" VIRTUAL CREDITS · "+d.session.wins.length+" LINES":"No match this round. Try again.")}catch(e){setNotice(e instanceof Error?e.message:"Spin failed")}finally{setSpinning(false)}}
 async function bonus(){if(daily||!playerId||!apiReady)return;try{const r=await fetch(API+"/api/daily-bonus",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playerId})}),d=await r.json();if(!r.ok){if(r.status===409)setDaily(true);throw Error(d.error)}setCredits(d.balance);setDaily(true);setNotice("Daily reward: +"+fmt(d.bonus)+" virtual credits.")}catch(e){setNotice(e instanceof Error?e.message:"Bonus unavailable")}}
-return <div className="app-shell directory-shell">
-<header className="directory-header">
-  <a className="directory-brand" href="#home"><span className="directory-logo">B</span><span>BNJOT<span>777</span></span></a>
-  <nav><a href="#games" className="nav-current">GAMES</a><a href="#play" onClick={()=>setTab("play")}>DEMO PLAY</a><a href="#rewards">DAILY REWARD</a></nav>
-  <div className="directory-account"><span className="server-dot"/><span className="account-label">GUEST ACCOUNT</span><b>{fmt(credits)} <small>VCR</small></b><button onClick={()=>go("activity")} aria-label="View account activity"><UserRound size={17}/></button></div>
+return <div className="app-shell pp-catalog">
+<header className="pp-header">
+ <a className="pp-brand" href="#home"><span className="pp-mark">B</span><b>BNJOT<span>777</span></b></a>
+ <nav className="pp-nav"><a href="#home">HOME</a><div className="pp-nav-products">GAMES <ChevronDown size={12}/><div className="pp-dropdown"><a href="#games">Slots</a><a href="#play">Demo Arcade</a><a href="#rewards">Daily rewards</a></div></div><a href="#play">DEMO PLAY</a><a href="#activity">PLAYER AREA</a></nav>
+ <div className="pp-header-wallet"><span className="pp-live-dot"/><span>VIRTUAL WALLET</span><b>{fmt(credits)} <small>VCR</small></b></div>
+ <button className="pp-mobile-menu" onClick={()=>setMenu(v=>!v)}><Menu size={20}/></button>
 </header>
-<main id="home" className="directory-main">
-  <section className="directory-intro" id="games">
-    <div className="directory-breadcrumb">BNJOT777 <span>/</span> GAMES</div>
-    <div className="directory-heading"><div><div className="directory-overline">THE ORIGINAL ARCADE COLLECTION</div><h1>SLOTS</h1><p>Find your next favourite game.</p></div><div className="directory-intro-note"><span>01 / 012</span><b>DISCOVER THE COLLECTION</b><small>Original virtual games, made for play.</small></div></div>
-    <div className="directory-filters">
-      <label><span>LANGUAGE</span><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ID">Bahasa Indonesia</option><option value="EN">English</option></select></label>
-      <label><span>STUDIO</span><select value={studio} onChange={e=>{setStudio(e.target.value);setShown(6)}}><option>ALL STUDIOS</option><option>BNJOT ORIGINAL</option><option>BNJOT POP</option></select></label>
-      <div className="directory-search"><Search size={17}/><input value={query} onChange={e=>{setQuery(e.target.value);setShown(6)}} placeholder="Search games" aria-label="Search games"/>{query&&<button onClick={()=>setQuery("")}>×</button>}</div>
-      <button className="directory-search-button" onClick={()=>setShown(6)}>SEARCH</button>
-    </div>
-    <div className="directory-categories">{categories.map(c=><button key={c} className={cat===c?"active":""} onClick={()=>{setCat(c);setShown(6)}}>{c}</button>)}</div>
-    <div className="directory-resultline"><span>{filtered.length} GAMES</span><span>ALL GAMES ARE FREE TO PLAY WITH VIRTUAL CREDITS</span></div>
-    <div className="directory-grid">{filtered.slice(0,shown).map((g,i)=><article className={"directory-card "+g.tone} key={g.name}>
-      <button className="directory-cover" onClick={()=>g.active?go("play"):setNotice(g.name+" is coming soon.")} aria-label={"Open "+g.name}>
-        <span className="cover-number">{String(i+1).padStart(2,"0")}</span><span className="cover-orbit orbit-a"/><span className="cover-orbit orbit-b"/><span className="cover-glow"/>
-        <span className="cover-art-title">{g.name}</span><span className="cover-art-sub">BNJOT ORIGINAL GAME</span><span className="cover-play">{g.active?"PLAY DEMO":"COMING SOON"}</span>
-      </button>
-      <div className="directory-card-meta"><div><small>{g.category} · {g.date}</small><h3>{g.name}</h3></div><span>{g.studio==="BNJOT POP"?"POP":"ORIGINAL"}</span></div>
-    </article>)}</div>
-    {filtered.length===0?<div className="empty-catalog">No games found. Try another search.</div>:shown<filtered.length?<button className="directory-load" onClick={()=>setShown(v=>v+6)}>LOAD MORE GAMES <ChevronDown size={16}/></button>:null}
-  </section>
-  <section className="directory-demo" id="play"><div className="directory-section-head"><div><span>BNJOT ORIGINAL · 001</span><h2>Nebula Reels <small>DEMO</small></h2></div><p>Play with free virtual credits only.</p></div>
-    <div className="game-console"><div className="console-top"><span>NEBULA REELS · COSMIC TREASURE</span><span>5×3 SLOT ENGINE / DEMO</span></div><div className="reel-stage"><div className="slot-machine"><div className="slot-topline"><span>✦ COSMIC TREASURE ✦</span><span>5 REELS · 3 ROWS</span></div><div className="slot-grid">{grid.map((row,ri)=><div className="slot-row" key={ri}>{row.map((s,ci)=><div className={(spinning?"slot-cell rolling":"slot-cell")+(wins.some((w:any)=>w.line===ri+1)?" hit":"")} key={ci}>{s}</div>)}</div>)}</div><div className="slot-paylines"><span>PAYLINES</span><b>5 ACTIVE</b><span>3+ MATCH LEFT TO RIGHT</span></div></div><div className="reel-caption">MATCH SYMBOLS FROM LEFT TO RIGHT</div></div><div className="game-controls"><div className="bet-control"><label>VIRTUAL CREDIT BET</label><div className="bet-stepper"><button onClick={()=>setBet(v=>Math.max(50,v-50))} disabled={spinning}>−</button><strong>{fmt(bet)} <small>CR</small></strong><button onClick={()=>setBet(v=>Math.min(1000,v+50))} disabled={spinning}>+</button></div><div className="bet-presets">{[100,250,500,1000].map(v=><button className={bet===v?"selected":""} key={v} onClick={()=>setBet(v)} disabled={spinning}>{v}</button>)}</div></div><button className="spin-btn" onClick={spin} disabled={!apiReady||spinning||credits<bet}>{spinning?"PLAYING...":<><Sparkles size={17}/> PLAY DEMO</>}</button></div><div className="game-note"><span>{notice}</span><span>{apiReady?"CONNECTED":"WAITING FOR SERVER"}</span></div></div>
-  </section>
-  <section className="directory-account-panels" id="rewards"><div className="directory-reward"><Gift size={22}/><span>DAILY REWARD</span><h2>+250 <small>VIRTUAL CREDITS</small></h2><p>Claim your free daily play credits.</p><button onClick={bonus} disabled={!apiReady||daily}>{daily?"CLAIMED TODAY":"CLAIM DAILY BONUS"}</button></div><div className="directory-history" id="activity"><div><span>PLAYER ACCOUNT</span><h2>Recent activity</h2></div>{history.length===0?<p>No play sessions yet.</p>:history.slice(0,5).map(r=><div className="directory-history-row" key={r.id}><span>{r.time}</span><b>Nebula Reels</b><strong className={r.win?"win":"loss"}>{r.win?"+":"−"}{fmt(r.win||r.bet)} CR</strong></div>)}</div></section>
-  <div className="directory-disclaimer"><ShieldCheck size={17}/><span>Virtual credits have no monetary value and cannot be purchased, redeemed, exchanged or withdrawn.</span><span>{apiReady?"SERVER ONLINE":"CONNECTING"}</span></div>
+{menu&&<div className="pp-mobile-links"><a href="#games" onClick={()=>setMenu(false)}>Games</a><a href="#play" onClick={()=>setMenu(false)}>Demo play</a><a href="#activity" onClick={()=>setMenu(false)}>Player area</a></div>}
+<main id="home" className="pp-main">
+ <section className="pp-catalog" id="games">
+  <div className="pp-title-block"><h1>SLOTS</h1><p>Find out more about our games</p></div>
+  <div className="pp-filter-panel">
+   <label><span>SHOW GAMES IN</span><select value={lang} onChange={e=>setLang(e.target.value)}><option value="EN">English</option><option value="ID">Bahasa Indonesia</option></select></label>
+   <label><span>PLAY CREDITS</span><select value={unit} onChange={e=>setUnit(e.target.value)}><option value="VIRTUAL CR">Virtual credits</option></select></label>
+   <label><span>STUDIO</span><select value={studio} onChange={e=>{setStudio(e.target.value);setShown(6)}}><option value="ALL STUDIOS">All</option><option value="BNJOT ORIGINAL">BNJOT Original</option><option value="BNJOT POP">BNJOT POP</option></select></label>
+   <div className="pp-search"><input value={query} onChange={e=>{setQuery(e.target.value);setShown(6)}} placeholder="Search Games" aria-label="Search Games"/><button onClick={()=>setShown(6)}>SEARCH</button></div>
+  </div>
+  <div className="pp-game-grid">{filtered.slice(0,shown).map((g,i)=><article className={"pp-game-card "+g.tone} key={g.name}>
+   <button className="pp-game-art" onClick={()=>g.active?go("play"):setNotice(g.name+" is coming soon.")} aria-label={"Open "+g.name}>
+    <span className="pp-art-backdrop"/><span className="pp-art-ring ring-one"/><span className="pp-art-ring ring-two"/><span className="pp-art-spark spark-one">✦</span><span className="pp-art-spark spark-two">✧</span><span className="pp-art-symbol">{g.art}</span><span className="pp-art-word">{g.name}</span><span className="pp-art-cta">{g.active?"PLAY DEMO":"COMING SOON"}</span>
+   </button>
+   <div className="pp-game-caption"><span>{g.date==="COMING SOON"?"COMING SOON":g.date}</span><h2>{g.name}</h2></div>
+  </article>)}</div>
+  {filtered.length===0?<p className="pp-empty">No games found. Try another search.</p>:shown<filtered.length?<button className="pp-load-more" onClick={()=>setShown(v=>v+6)}>LOAD MORE GAMES <ChevronDown size={15}/></button>:null}
+ </section>
+ <section className="pp-demo" id="play"><div className="pp-section-title"><div><small>BNJOT ORIGINAL · DEMO GAME</small><h2>Nebula Reels</h2></div><span>VIRTUAL CREDITS ONLY</span></div>
+  <div className="game-console"><div className="console-top"><span>NEBULA REELS · COSMIC TREASURE</span><span>5×3 SLOT ENGINE / DEMO</span></div><div className="reel-stage"><div className="slot-machine"><div className="slot-topline"><span>✦ COSMIC TREASURE ✦</span><span>5 REELS · 3 ROWS</span></div><div className="slot-grid">{grid.map((row,ri)=><div className="slot-row" key={ri}>{row.map((s,ci)=><div className={(spinning?"slot-cell rolling":"slot-cell")+(wins.some((w:any)=>w.line===ri+1)?" hit":"")} key={ci}>{s}</div>)}</div>)}</div><div className="slot-paylines"><span>PAYLINES</span><b>5 ACTIVE</b><span>3+ MATCH LEFT TO RIGHT</span></div></div><div className="reel-caption">MATCH SYMBOLS FROM LEFT TO RIGHT</div></div><div className="game-controls"><div className="bet-control"><label>VIRTUAL CREDIT BET</label><div className="bet-stepper"><button onClick={()=>setBet(v=>Math.max(50,v-50))} disabled={spinning}>−</button><strong>{fmt(bet)} <small>CR</small></strong><button onClick={()=>setBet(v=>Math.min(1000,v+50))} disabled={spinning}>+</button></div><div className="bet-presets">{[100,250,500,1000].map(v=><button className={bet===v?"selected":""} key={v} onClick={()=>setBet(v)} disabled={spinning}>{v}</button>)}</div></div><button className="spin-btn" onClick={spin} disabled={!apiReady||spinning||credits<bet}>{spinning?"PLAYING...":<><Sparkles size={17}/> PLAY DEMO</>}</button></div><div className="game-note"><span>{notice}</span><span>{apiReady?"CONNECTED":"WAITING FOR SERVER"}</span></div></div>
+ </section>
+ <section className="pp-player-area" id="rewards"><div className="pp-reward"><Gift size={22}/><div><small>DAILY REWARD</small><h2>+250 VIRTUAL CREDITS</h2><p>Claim free credits once a day.</p></div><button onClick={bonus} disabled={!apiReady||daily}>{daily?"CLAIMED TODAY":"CLAIM REWARD"}</button></div><div className="pp-history" id="activity"><div><small>PLAYER AREA</small><h2>Recent activity</h2></div>{history.length===0?<p>No play sessions yet.</p>:history.slice(0,5).map(r=><div className="directory-history-row" key={r.id}><span>{r.time}</span><b>Nebula Reels</b><strong className={r.win?"win":"loss"}>{r.win?"+":"−"}{fmt(r.win||r.bet)} CR</strong></div>)}</div></section>
+ <div className="pp-disclaimer"><ShieldCheck size={16}/><span>Virtual credits have no monetary value and cannot be purchased, redeemed, exchanged or withdrawn.</span></div>
 </main>
-<footer className="directory-footer"><a href="#home">BNJOT<span>777</span></a><span>© 2026 BNJOT777 · VIRTUAL ARCADE</span><span>PLAY FOR FUN</span></footer>
+<footer className="pp-footer"><b>BNJOT<span>777</span></b><span>© 2026 BNJOT777</span><span>VIRTUAL ARCADE · PLAY FOR FUN</span></footer>
 </div>}
