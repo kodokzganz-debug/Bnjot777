@@ -1,14 +1,30 @@
 # BNJOT777 Virtual Arcade
 
-Premium, responsive virtual-credit arcade prototype built with React, TypeScript and Vite.
+Premium responsive virtual-credit arcade built with React, TypeScript and Vite.
 
-## Current prototype
-- Original demo game: **Nebula Reels**
-- Fictional demo credits only, held in browser memory for the current session
-- Adjustable demo bet, spin animation, symbol matching and session history
-- Daily demo-credit claim and reset control
+## Current build
+- Original slot-style demo: **Nebula Reels**
+- Server-authoritative virtual wallet and spin results through a Cloudflare Worker
+- Cloudflare D1 stores guest profiles, wallets, transactions, game catalog, sessions and daily claims
+- Daily bonus is enforced by a unique player/date database key
+- Browser remembers the guest player ID so the same demo profile can be restored on that device
 - Responsive Android/mobile and desktop layout
-- No real-money deposits, withdrawals, purchases, cash-equivalent prizes, or external game-provider integrations
+- GitHub Actions builds and deploys the frontend to GitHub Pages
+
+## Services
+- Frontend: https://kodokzganz-debug.github.io/Bnjot777/
+- API health: https://bnjot777-api.kodokzganz.workers.dev/health
+- API source: `worker/index.js`
+- Database: Cloudflare D1 database `bnjot777-arcade`
+
+### API routes
+- `GET /health`
+- `GET /api/games`
+- `POST /api/players/guest`
+- `GET /api/wallet?playerId=<id>`
+- `GET /api/activity?playerId=<id>`
+- `POST /api/daily-bonus`
+- `POST /api/spin`
 
 ## Run locally
 ```bash
@@ -21,10 +37,12 @@ npm run dev
 npm run build
 ```
 
-## GitHub Pages
-The Vite base path is configured as `/Bnjot777/`. The included GitHub Actions workflow builds the project and deploys the `dist` directory to GitHub Pages on pushes to `main`.
-
-In repository settings, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
+## Important prototype limitations
+- Guest profiles are not authenticated accounts. Clearing browser storage can lose access to that guest profile.
+- The API is public and currently intended for a low-risk demo. Add authentication, abuse controls, stronger transaction atomicity, monitoring and admin authorization before any wider public launch.
+- Google sign-in and a protected admin dashboard are not configured yet.
+- All credits are fictional, have no monetary value, and cannot be bought, sold, transferred, redeemed or withdrawn.
+- No real-money deposits/withdrawals, cash-equivalent prizes or third-party slot provider integrations are supported.
 
 ## Safety boundary
-This is a for-fun prototype. Credits are fictional, have no monetary value, and are not redeemable, transferable, or purchasable. Nebula Reels is an original demo game, not a copy of any third-party slot title.
+BNJOT777 is a for-fun virtual arcade. Nebula Reels is an original demo game and does not copy proprietary third-party titles, art or source code.
