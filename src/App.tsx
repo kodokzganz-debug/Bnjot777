@@ -1,0 +1,79 @@
+import { useMemo, useState } from "react";
+import { Activity, ChevronDown, CircleHelp, Coins, Crown, Gamepad2, History, Menu, ShieldCheck, Sparkles, Volume2, VolumeX, Wallet, Zap } from "lucide-react";
+
+type Round = { id: number; time: string; bet: number; win: number; result: string };
+const icons = ["✦", "♛", "☾", "♦", "⚡", "✧"];
+const fmt = (n: number) => n.toLocaleString("id-ID");
+const initialCredits = 10000;
+
+export default function App() {
+  const [credits, setCredits] = useState(initialCredits);
+  const [bet, setBet] = useState(100);
+  const [spinning, setSpinning] = useState(false);
+  const [reels, setReels] = useState(["✦", "♛", "☾"]);
+  const [history, setHistory] = useState<Round[]>([]);
+  const [sound, setSound] = useState(false);
+  const [notice, setNotice] = useState("Selamat datang di arcade virtual.");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const totalWon = useMemo(() => history.reduce((sum, r) => sum + r.win, 0), [history]);
+
+  function spin() {
+    if (spinning || credits < bet) return;
+    setSpinning(true);
+    setCredits(c => c - bet);
+    setNotice("Reels sedang berputar...");
+    window.setTimeout(() => {
+      const result = Array.from({ length: 3 }, () => icons[Math.floor(Math.random() * icons.length)]);
+      const payout = result.every(x => x === result[0]) ? bet * 8 : result[0] === result[1] || result[1] === result[2] ? bet * 2 : 0;
+      setReels(result);
+      setCredits(c => c + payout);
+      setHistory(h => [{ id: Date.now(), time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), bet, win: payout, result: result.join(" ") }, ...h].slice(0, 8));
+      setNotice(payout ? `Nice! Kamu mendapat ${fmt(payout)} credits.` : "Belum cocok. Coba lagi kalau mau.");
+      setSpinning(false);
+    }, 850);
+  }
+
+  function resetCredits() {
+    setCredits(initialCredits);
+    setHistory([]);
+    setReels(["✦", "♛", "☾"]);
+    setNotice("Demo credits berhasil di-reset.");
+  }
+
+  return <div className="app-shell">
+    <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+    <header className="topbar">
+      <a className="brand" href="#home"><span className="brand-mark"><Crown size={20} /></span><span>BNJOT<span className="gold">777</span><small>VIRTUAL ARCADE</small></span></a>
+      <nav className={mobileMenu ? "nav-links open" : "nav-links"}><a className="active" href="#games">Games</a><a href="#rewards">Rewards</a><a href="#activity">Activity</a></nav>
+      <div className="top-actions"><div className="credit-pill"><Coins size={16}/><b>{fmt(credits)}</b><span>CR</span></div><button className="avatar" aria-label="Profile">M</button><button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Open menu"><Menu size={20}/></button></div>
+    </header>
+
+    <main id="home">
+      <section className="hero">
+        <div className="hero-copy"><div className="eyebrow"><span className="pulse-dot"/> YOUR PLAYGROUND, YOUR RULES</div><h1>PLAY THE<br/><span>EXTRAORDINARY.</span></h1><p>Masuk ke dunia arcade dengan game original, visual premium, dan credits virtual. Main santai, tanpa uang sungguhan.</p><a className="primary-cta" href="#games">Explore games <span>↗</span></a></div>
+        <div className="hero-art"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="hero-crown">♛</div><div className="hero-star star-a">✦</div><div className="hero-star star-b">✧</div><div className="hero-caption">EST. 2026 <span>•</span> ARCADE CLUB</div></div>
+      </section>
+
+      <section className="stats-row"><div className="stat"><span className="stat-icon"><Wallet size={17}/></span><div><small>YOUR BALANCE</small><strong>{fmt(credits)} <i>CR</i></strong></div></div><div className="stat"><span className="stat-icon"><Activity size={17}/></span><div><small>ROUNDS PLAYED</small><strong>{history.length.toString().padStart(2,"0")}</strong></div></div><div className="stat"><span className="stat-icon"><Sparkles size={17}/></span><div><small>TOTAL WON</small><strong>{fmt(totalWon)} <i>CR</i></strong></div></div><button className="reset-btn" onClick={resetCredits}>Reset demo</button></section>
+
+      <section className="section-head" id="games"><div><div className="eyebrow">THE ARCADE</div><h2>Choose your <span>game.</span></h2></div><button className="view-all">All games <ChevronDown size={15}/></button></section>
+      <section className="game-layout">
+        <article className="game-card featured">
+          <div className="game-card-top"><span className="tag"><Zap size={12}/> FEATURED</span><span className="game-number">01 / ORIGINAL</span></div>
+          <div className="game-visual"><div className="visual-glow"/><div className="reel-frame">{reels.map((r,i)=><div className={spinning ? "reel spinning" : "reel"} key={i}>{r}</div>)}</div><div className="visual-label">NEBULA <b>REELS</b></div><div className="visual-sub">A COSMIC ARCADE ORIGINAL</div></div>
+          <div className="game-info"><div><h3>Nebula Reels</h3><p>Match the symbols. Catch the cosmic streak.</p></div><span className="online"><i/> DEMO LIVE</span></div>
+          <div className="game-controls"><div className="bet-control"><label>BET AMOUNT</label><div className="bet-stepper"><button onClick={() => setBet(v => Math.max(50, v-50))} disabled={spinning}>−</button><strong>{fmt(bet)} <small>CR</small></strong><button onClick={() => setBet(v => Math.min(1000, v+50))} disabled={spinning}>+</button></div><div className="bet-presets">{[100,250,500,1000].map(v=><button className={bet===v?"selected":""} key={v} onClick={()=>setBet(v)} disabled={spinning}>{v}</button>)}</div></div><button className="spin-btn" onClick={spin} disabled={spinning || credits < bet}>{spinning ? <><span className="loader"/> SPINNING</> : <><Sparkles size={17}/> SPIN NOW</>}</button></div>
+          <div className="game-note"><span>{notice}</span><button onClick={()=>setSound(!sound)} aria-label="Toggle sound">{sound?<Volume2 size={16}/>:<VolumeX size={16}/>}</button></div>
+        </article>
+        <aside className="side-column">
+          <div className="side-card coming"><div className="coming-icon">✧</div><span className="tag muted">COMING SOON</span><h3>Midnight<br/>Fortune</h3><p>Something mysterious is on its way.</p><div className="progress"><i/></div><small>IN DEVELOPMENT</small></div>
+          <div className="side-card rewards" id="rewards"><div className="reward-icon"><Crown size={20}/></div><div><small>ARCADE PERK</small><h3>Daily Drop</h3><p>Virtual credits for your next session.</p><button onClick={()=>{setCredits(c=>c+250);setNotice("Bonus 250 demo credits ditambahkan.");}}>Claim +250 CR <span>↗</span></button></div></div>
+        </aside>
+      </section>
+
+      <section className="bottom-grid" id="activity"><div className="history-panel"><div className="panel-head"><div><div className="eyebrow">YOUR SESSION</div><h2><History size={19}/> Recent activity</h2></div><span className="tiny-count">{history.length} ROUNDS</span></div>{history.length===0 ? <div className="empty-state"><div className="empty-icon"><Gamepad2 size={22}/></div><b>No rounds yet</b><span>Your game activity will show up here.</span></div> : <div className="history-list">{history.slice(0,5).map(r=><div className="history-item" key={r.id}><span className="history-symbol">{r.result.split(" ")[0]}</span><div className="history-desc"><b>Nebula Reels</b><small>{r.time} · Bet {fmt(r.bet)} CR</small></div><strong className={r.win?"win":"loss"}>{r.win?"+": "−"}{fmt(r.win || r.bet)} CR</strong></div>)}</div>}</div>
+        <div className="safe-panel"><div className="safe-icon"><ShieldCheck size={22}/></div><div className="eyebrow">PLAY RESPONSIBLY</div><h3>Just for fun.<br/><span>Always virtual.</span></h3><p>BNJOT777 menggunakan demo credits yang tidak memiliki nilai uang, tidak dapat dibeli, ditukar, atau ditarik.</p><div className="safe-foot"><CircleHelp size={14}/> Learn about virtual play</div></div></section>
+    </main>
+    <footer><a className="footer-brand" href="#home">BNJOT<span>777</span></a><span>© 2026 BNJOT777 ARCADE. BUILT FOR FUN.</span><span className="footer-status"><i/> ALL SYSTEMS NOMINAL</span></footer>
+  </div>;
+}
