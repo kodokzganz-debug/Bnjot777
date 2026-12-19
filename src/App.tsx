@@ -1,21 +1,28 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, ChevronDown, CircleHelp, Coins, Crown, Gamepad2, History, Menu, ShieldCheck, Sparkles, Volume2, VolumeX, Wallet, Zap } from "lucide-react";
 
 type Round = { id: number; time: string; bet: number; win: number; result: string };
 const icons = ["✦", "♛", "☾", "♦", "⚡", "✧"];
 const fmt = (n: number) => n.toLocaleString("id-ID");
 const initialCredits = 10000;
+const dailyBonus = 250;
+const todayKey = () => new Date().toLocaleDateString("en-CA");
+function loadNumber(key: string, fallback: number) { try { const value = Number(localStorage.getItem(key)); return Number.isFinite(value) && value >= 0 ? value : fallback; } catch { return fallback; } }
+function loadHistory(): Round[] { try { const value = JSON.parse(localStorage.getItem("bnjot777-history") || "[]"); return Array.isArray(value) ? value.slice(0, 8) : []; } catch { return []; } }
 
 export default function App() {
-  const [credits, setCredits] = useState(initialCredits);
+  const [credits, setCredits] = useState(() => loadNumber("bnjot777-credits", initialCredits));
   const [bet, setBet] = useState(100);
   const [spinning, setSpinning] = useState(false);
   const [reels, setReels] = useState(["✦", "♛", "☾"]);
-  const [history, setHistory] = useState<Round[]>([]);
+  const [history, setHistory] = useState<Round[]>(loadHistory);
   const [sound, setSound] = useState(false);
   const [notice, setNotice] = useState("Selamat datang di arcade virtual.");
+  const [dailyClaimed, setDailyClaimed] = useState(() => { try { return localStorage.getItem("bnjot777-daily") === todayKey(); } catch { return false; } });
   const [mobileMenu, setMobileMenu] = useState(false);
   const totalWon = useMemo(() => history.reduce((sum, r) => sum + r.win, 0), [history]);
+
+  useEffect(() => { try { localStorage.setItem("bnjot777-credits", String(credits)); localStorage.setItem("bnjot777-history", JSON.stringify(history)); localStorage.setItem("bnjot777-daily", dailyClaimed ? todayKey() : ""); } catch { setNotice("Penyimpanan browser tidak tersedia. Progress hanya berlaku sementara."); } }, [credits, history, dailyClaimed]);
 
   function spin() {
     if (spinning || credits < bet) return;
@@ -33,11 +40,13 @@ export default function App() {
     }, 850);
   }
 
+  function claimDaily() { if (dailyClaimed) return; setCredits(c => c + dailyBonus); setDailyClaimed(true); setNotice("Bonus harian 250 demo credits berhasil diklaim."); }
+
   function resetCredits() {
     setCredits(initialCredits);
     setHistory([]);
     setReels(["✦", "♛", "☾"]);
-    setNotice("Demo credits berhasil di-reset.");
+    setNotice("Saldo dan riwayat demo di-reset. Bonus harian tetap mengikuti batas harian.");
   }
 
   return <div className="app-shell">
@@ -67,12 +76,12 @@ export default function App() {
         </article>
         <aside className="side-column">
           <div className="side-card coming"><div className="coming-icon">✧</div><span className="tag muted">COMING SOON</span><h3>Midnight<br/>Fortune</h3><p>Something mysterious is on its way.</p><div className="progress"><i/></div><small>IN DEVELOPMENT</small></div>
-          <div className="side-card rewards" id="rewards"><div className="reward-icon"><Crown size={20}/></div><div><small>ARCADE PERK</small><h3>Daily Drop</h3><p>Virtual credits for your next session.</p><button onClick={()=>{setCredits(c=>c+250);setNotice("Bonus 250 demo credits ditambahkan.");}}>Claim +250 CR <span>↗</span></button></div></div>
+          <div className="side-card rewards" id="rewards"><div className="reward-icon"><Crown size={20}/></div><div><small>ARCADE PERK</small><h3>Daily Drop</h3><p>Virtual credits for your next session.</p><button onClick={claimDaily} disabled={dailyClaimed}>{dailyClaimed ? "Claimed today ✓" : "Claim +250 CR"} <span>↗</span></button></div></div>
         </aside>
       </section>
 
       <section className="bottom-grid" id="activity"><div className="history-panel"><div className="panel-head"><div><div className="eyebrow">YOUR SESSION</div><h2><History size={19}/> Recent activity</h2></div><span className="tiny-count">{history.length} ROUNDS</span></div>{history.length===0 ? <div className="empty-state"><div className="empty-icon"><Gamepad2 size={22}/></div><b>No rounds yet</b><span>Your game activity will show up here.</span></div> : <div className="history-list">{history.slice(0,5).map(r=><div className="history-item" key={r.id}><span className="history-symbol">{r.result.split(" ")[0]}</span><div className="history-desc"><b>Nebula Reels</b><small>{r.time} · Bet {fmt(r.bet)} CR</small></div><strong className={r.win?"win":"loss"}>{r.win?"+": "−"}{fmt(r.win || r.bet)} CR</strong></div>)}</div>}</div>
-        <div className="safe-panel"><div className="safe-icon"><ShieldCheck size={22}/></div><div className="eyebrow">PLAY RESPONSIBLY</div><h3>Just for fun.<br/><span>Always virtual.</span></h3><p>BNJOT777 menggunakan demo credits yang tidak memiliki nilai uang, tidak dapat dibeli, ditukar, atau ditarik.</p><div className="safe-foot"><CircleHelp size={14}/> Learn about virtual play</div></div></section>
+        <div className="safe-panel"><div className="safe-icon"><ShieldCheck size={22}/></div><div className="eyebrow">PLAY RESPONSIBLY</div><h3>Just for fun.<br/><span>Always virtual.</span></h3><p>BNJOT777 menggunakan demo credits yang tidak memiliki nilai uang, tidak dapat dibeli, ditukar, atau ditarik. Saldo dan riwayat tersimpan lokal di browser perangkat ini.</p><div className="safe-foot"><CircleHelp size={14}/> Learn about virtual play</div></div></section>
     </main>
     <footer><a className="footer-brand" href="#home">BNJOT<span>777</span></a><span>© 2026 BNJOT777 ARCADE. BUILT FOR FUN.</span><span className="footer-status"><i/> ALL SYSTEMS NOMINAL</span></footer>
   </div>;
