@@ -80,14 +80,17 @@ export default {
       const body = await readBody(request);
       const playerId = body && body.playerId;
       if (!playerId) return fail("playerId is required", 400, origin);
+      const exists = await db.prepare("SELECT 1 AS ok FROM wallets WHERE player_id = ?").bind(playerId).first();
+      if (!exists) return fail("Player not found", 404, origin);
+
       const claimDate = new Date().toISOString().slice(0, 10);
-      const claim = await db.prepare("INSERT OR IGNORE INTO daily_claims (player_id, claim_date) VALUES (?, ?)").bind(playerId, claimDate).run();
-      if (!claim.meta || claim.meta.changes !== 1) return fail("Daily bonus already claimed", 409, origin);
       const txId = id();
-      await db.batch([
-        db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ?").bind(DAILY_BONUS, playerId),
-        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'daily_bonus', 'Daily demo bonus')").bind(txId, playerId, DAILY_BONUS)
+      const results = await db.batch([
+        db.prepare("INSERT OR IGNORE INTO daily_claims (player_id, claim_date) VALUES (?, ?)").bind(playerId, claimDate),
+        db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ? AND changes() = 1").bind(DAILY_BONUS, playerId),
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'daily_bonus', 'Daily demo bonus' WHERE changes() = 1").bind(txId, playerId, DAILY_BONUS)
       ]);
+      if (!results[0].meta || results[0].meta.changes !== 1) return fail("Daily bonus already claimed", 409, origin);
       const wallet = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
       return response({ ok: true, bonus: DAILY_BONUS, balance: wallet.balance }, 200, origin);
     }
@@ -100,25 +103,34 @@ export default {
       if (!Number.isInteger(wager) || wager < 50 || wager > 1000 || wager % 50 !== 0) {
         return fail("Wager must be 50-1000 credits in steps of 50", 400, origin);
       }
-      const wallet = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
-      if (!wallet) return fail("Player not found", 404, origin);
-      const debit = await db.prepare("UPDATE wallets SET balance = balance - ?, updated_at = datetime('now') WHERE player_id = ? AND balance >= ?").bind(wager, playerId, wager).run();
-      if (!debit.meta || debit.meta.changes !== 1) return fail("Insufficient virtual credits", 409, origin);
 
       const symbols = [randomSymbol(), randomSymbol(), randomSymbol()];
       const triple = symbols[0] === symbols[1] && symbols[1] === symbols[2];
       const pair = symbols[0] === symbols[1] || symbols[1] === symbols[2];
       const payout = triple ? wager * 8 : pair ? wager * 2 : 0;
       const sessionId = id();
-      const txs = [
-        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'wager', 'Nebula Reels demo wager')").bind(id(), playerId, -wager),
-        db.prepare("INSERT INTO game_sessions (id, player_id, game_id, wager, payout, result_json) VALUES (?, ?, 'game-nebula-reels', ?, ?, ?)").bind(sessionId, playerId, wager, payout, JSON.stringify({ symbols, multiplier: triple ? 8 : pair ? 2 : 0 }))
+      const debitId = id();
+      const payoutId = id();
+
+      // D1 batch runs as one transaction. Every follow-up write is gated by
+      // changes() or the debit ledger marker, preventing partial game writes.
+      const statements = [
+        db.prepare("UPDATE wallets SET balance = balance - ?, updated_at = datetime('now') WHERE player_id = ? AND balance >= ?").bind(wager, playerId, wager),
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'wager', 'Nebula Reels demo wager' WHERE changes() = 1").bind(debitId, playerId, -wager),
+        db.prepare("INSERT INTO game_sessions (id, player_id, game_id, wager, payout, result_json) SELECT ?, ?, 'game-nebula-reels', ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)").bind(sessionId, playerId, wager, payout, JSON.stringify({ symbols, multiplier: triple ? 8 : pair ? 2 : 0 }), debitId)
       ];
       if (payout > 0) {
-        txs.push(db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ?").bind(payout, playerId));
-        txs.push(db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) VALUES (?, ?, ?, 'payout', 'Nebula Reels demo payout')").bind(id(), playerId, payout));
+        statements.push(
+          db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ? AND EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payout, playerId, sessionId),
+          db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'payout', 'Nebula Reels demo payout' WHERE EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payoutId, playerId, payout, sessionId)
+        );
       }
-      await db.batch(txs);
+
+      const results = await db.batch(statements);
+      if (!results[0].meta || results[0].meta.changes !== 1) {
+        const exists = await db.prepare("SELECT 1 AS ok FROM wallets WHERE player_id = ?").bind(playerId).first();
+        return exists ? fail("Insufficient virtual credits", 409, origin) : fail("Player not found", 404, origin);
+      }
       const updated = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
       return response({ ok: true, session: { id: sessionId, symbols, wager, payout }, balance: updated.balance }, 200, origin);
     }
