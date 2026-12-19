@@ -115,3 +115,11 @@ html{scroll-padding-top:75px}body{background:#f6f6f4;color:#252525}
 .mahjong-spin:disabled{opacity:.55}
 .mahjong-console .game-note{background:#32171b;color:#f3dca1}
 @media(max-width:760px){.mahjong-console{padding:9px!important;border-width:3px!important}.mahjong-stage{padding:7px!important}.mahjong-machine{padding:7px!important;border-width:3px!important;border-radius:14px!important}.mahjong-machine .slot-grid,.mahjong-machine .slot-row{gap:4px}.mahjong-machine .slot-cell{height:clamp(61px,18vw,86px);font-size:clamp(23px,7vw,34px);border-radius:8px}.mahjong-spin{width:82px;height:82px;font-size:12px}.mahjong-controls{gap:10px}}
+
+.mahjong-multiplier{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px;padding:8px 14px;background:linear-gradient(90deg,#6f172a,#c22d4b,#6f172a);border:2px solid #f0d078;border-radius:10px;box-shadow:0 3px 8px #4d172b55}
+.mahjong-multiplier b{text-align:center;color:#ffe9a6;font:italic 900 clamp(22px,4vw,38px) Georgia,serif;text-shadow:2px 3px #641526}
+.mahjong-win{margin:10px -15px 0;padding:14px 10px;text-align:center;background:linear-gradient(90deg,#087b67,#16a887,#087b67);border-top:4px solid #e7c05e;border-bottom:4px solid #e7c05e;color:#ffd36a;font-size:clamp(22px,4vw,34px);font-weight:900;letter-spacing:1px;text-shadow:0 2px 2px #1b4c40}
+.mahjong-win strong{color:#fff;font-size:1.05em}
+.mahjong-machine .slot-grid{grid-template-rows:repeat(5,1fr)}
+.mahjong-machine .slot-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px){.mahjong-multiplier{margin-bottom:7px;padding:5px 8px}.mahjong-multiplier b{font-size:23px}.mahjong-win{margin:8px -7px 0;padding:11px 6px;font-size:22px}}
