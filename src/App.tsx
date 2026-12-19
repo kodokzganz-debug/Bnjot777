@@ -25,6 +25,53 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const totalWon = useMemo(() => history.reduce((sum, r) => sum + r.win, 0), [history]);
 
+  useEffect(() => {
+    let active = true;
+    async function connect() {
+      try {
+        let currentId = "";
+        try { currentId = localStorage.getItem("bnjot777-player-id") || ""; } catch {}
+        if (!currentId) {
+          const created = await fetch(API_BASE + "/api/players/guest", { method: "POST" });
+          const createdData = await created.json();
+          if (!created.ok) throw new Error(createdData.error || "Guest account creation failed");
+          currentId = createdData.player.id;
+          try { localStorage.setItem("bnjot777-player-id", currentId); } catch {}
+        }
+        let walletResponse = await fetch(API_BASE + "/api/wallet?playerId=" + encodeURIComponent(currentId));
+        let walletData = await walletResponse.json();
+        if (walletResponse.status === 404) {
+          const created = await fetch(API_BASE + "/api/players/guest", { method: "POST" });
+          const createdData = await created.json();
+          if (!created.ok) throw new Error(createdData.error || "Guest account creation failed");
+          currentId = createdData.player.id;
+          try { localStorage.setItem("bnjot777-player-id", currentId); } catch {}
+          walletResponse = await fetch(API_BASE + "/api/wallet?playerId=" + encodeURIComponent(currentId));
+          walletData = await walletResponse.json();
+        }
+        if (!walletResponse.ok) throw new Error(walletData.error || "Wallet unavailable");
+        const activityResponse = await fetch(API_BASE + "/api/activity?playerId=" + encodeURIComponent(currentId));
+        const activityData = await activityResponse.json();
+        if (!active) return;
+        setPlayerId(currentId);
+        setCredits(walletData.wallet.balance);
+        if (activityResponse.ok && Array.isArray(activityData.sessions)) {
+          setHistory(activityData.sessions.map((item: any) => {
+            let parsed: any = {};
+            try { parsed = JSON.parse(item.result_json || "{}"); } catch {}
+            return { id: item.id, time: new Date(item.created_at.replace(" ", "T") + "Z").toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), bet: item.wager, win: item.payout, result: (parsed.symbols || ["✦","♛","☾"]).join(" ") };
+          }));
+        }
+        setApiReady(true);
+        setNotice("Terhubung ke wallet virtual BNJOT777.");
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "API belum dapat dihubungi.");
+      }
+    }
+    connect();
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => { try { localStorage.setItem("bnjot777-credits", String(credits)); localStorage.setItem("bnjot777-history", JSON.stringify(history)); localStorage.setItem("bnjot777-daily", dailyClaimed ? todayKey() : ""); } catch { setNotice("Penyimpanan browser tidak tersedia. Progress hanya berlaku sementara."); } }, [credits, history, dailyClaimed]);
 
   async function spin() {
@@ -50,7 +97,26 @@ export default function App() {
     }
   }
 
-  function claimDaily() { if (dailyClaimed) return; setCredits(c => c + dailyBonus); setDailyClaimed(true); setNotice("Bonus harian 250 demo credits berhasil diklaim."); }
+  async function claimDaily() {
+    if (dailyClaimed || !playerId || !apiReady) return;
+    try {
+      const result = await fetch(API_BASE + "/api/daily-bonus", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId })
+      });
+      const data = await result.json();
+      if (!result.ok) {
+        if (result.status === 409) setDailyClaimed(true);
+        throw new Error(data.error || "Bonus belum bisa diklaim.");
+      }
+      setCredits(data.balance);
+      setDailyClaimed(true);
+      setNotice("Bonus harian " + fmt(data.bonus) + " demo credits berhasil diklaim.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Bonus belum bisa diklaim.");
+    }
+  }
 
   function resetCredits() {
     setCredits(initialCredits);
