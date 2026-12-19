@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from "react";
 import {Activity,ChevronDown,ChevronRight,Coins,Gift,Gamepad2,Home,Menu,Search,ShieldCheck,Sparkles,Trophy,UserRound,Wallet,Grid3X3,MessageCircle} from "lucide-react";
 type Round={id:number;time:string;bet:number;win:number;result:string};
 type Game={name:string;category:string;art:string;tone:string;studio:string;date:string;active?:boolean};
-const API="https://bnjot777-api.kodokzganz.workers.dev",fmt=(n:number)=>n.toLocaleString("id-ID"),today=()=>new Date().toLocaleDateString("en-CA");
+const API="https://bnjot777-api.kodokzganz.workers.dev",fmt=(n:number)=>n.toLocaleString("id-ID"),today=()=>new Date().toISOString().slice(0,10);
 const games:Game[]=[
 {name:"Nebula Reels",category:"SLOTS",art:"✦",tone:"nebula",studio:"BNJOT ORIGINAL",date:"DEC 2026",active:true},
 {name:"Sugar Orbit",category:"PUZZLE",art:"🍬",tone:"sugar",studio:"BNJOT POP",date:"COMING SOON"},
