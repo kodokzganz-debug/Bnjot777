@@ -5,6 +5,7 @@ type Round = { id: number; time: string; bet: number; win: number; result: strin
 const icons = ["✦", "♛", "☾", "♦", "⚡", "✧"];
 const fmt = (n: number) => n.toLocaleString("id-ID");
 const initialCredits = 10000;
+const API_BASE = "https://bnjot777-api.kodokzganz.workers.dev";
 const dailyBonus = 250;
 const todayKey = () => new Date().toLocaleDateString("en-CA");
 function loadNumber(key: string, fallback: number) { try { const value = Number(localStorage.getItem(key)); return Number.isFinite(value) && value >= 0 ? value : fallback; } catch { return fallback; } }
@@ -12,6 +13,8 @@ function loadHistory(): Round[] { try { const value = JSON.parse(localStorage.ge
 
 export default function App() {
   const [credits, setCredits] = useState(() => loadNumber("bnjot777-credits", initialCredits));
+  const [playerId, setPlayerId] = useState(() => { try { return localStorage.getItem("bnjot777-player-id") || ""; } catch { return ""; } });
+  const [apiReady, setApiReady] = useState(false);
   const [bet, setBet] = useState(100);
   const [spinning, setSpinning] = useState(false);
   const [reels, setReels] = useState(["✦", "♛", "☾"]);
@@ -24,20 +27,27 @@ export default function App() {
 
   useEffect(() => { try { localStorage.setItem("bnjot777-credits", String(credits)); localStorage.setItem("bnjot777-history", JSON.stringify(history)); localStorage.setItem("bnjot777-daily", dailyClaimed ? todayKey() : ""); } catch { setNotice("Penyimpanan browser tidak tersedia. Progress hanya berlaku sementara."); } }, [credits, history, dailyClaimed]);
 
-  function spin() {
-    if (spinning || credits < bet) return;
+  async function spin() {
+    if (spinning || !apiReady || credits < bet || !playerId) return;
     setSpinning(true);
-    setCredits(c => c - bet);
-    setNotice("Reels sedang berputar...");
-    window.setTimeout(() => {
-      const result = Array.from({ length: 3 }, () => icons[Math.floor(Math.random() * icons.length)]);
-      const payout = result.every(x => x === result[0]) ? bet * 8 : result[0] === result[1] || result[1] === result[2] ? bet * 2 : 0;
-      setReels(result);
-      setCredits(c => c + payout);
-      setHistory(h => [{ id: Date.now(), time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), bet, win: payout, result: result.join(" ") }, ...h].slice(0, 8));
-      setNotice(payout ? `Nice! Kamu mendapat ${fmt(payout)} credits.` : "Belum cocok. Coba lagi kalau mau.");
+    setNotice("Mengirim ronde ke server...");
+    try {
+      const result = await fetch(API_BASE + "/api/spin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId, wager: bet })
+      });
+      const data = await result.json();
+      if (!result.ok) throw new Error(data.error || "Spin gagal diproses.");
+      setReels(data.session.symbols);
+      setCredits(data.balance);
+      setHistory(h => [{ id: Date.now(), time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), bet: data.session.wager, win: data.session.payout, result: data.session.symbols.join(" ") }, ...h].slice(0, 8));
+      setNotice(data.session.payout ? "Nice! Kamu mendapat " + fmt(data.session.payout) + " credits." : "Belum cocok. Coba lagi kalau mau.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Spin gagal diproses.");
+    } finally {
       setSpinning(false);
-    }, 850);
+    }
   }
 
   function claimDaily() { if (dailyClaimed) return; setCredits(c => c + dailyBonus); setDailyClaimed(true); setNotice("Bonus harian 250 demo credits berhasil diklaim."); }
@@ -63,7 +73,7 @@ export default function App() {
         <div className="hero-art"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="hero-crown">♛</div><div className="hero-star star-a">✦</div><div className="hero-star star-b">✧</div><div className="hero-caption">EST. 2026 <span>•</span> ARCADE CLUB</div></div>
       </section>
 
-      <section className="stats-row"><div className="stat"><span className="stat-icon"><Wallet size={17}/></span><div><small>YOUR BALANCE</small><strong>{fmt(credits)} <i>CR</i></strong></div></div><div className="stat"><span className="stat-icon"><Activity size={17}/></span><div><small>ROUNDS PLAYED</small><strong>{history.length.toString().padStart(2,"0")}</strong></div></div><div className="stat"><span className="stat-icon"><Sparkles size={17}/></span><div><small>TOTAL WON</small><strong>{fmt(totalWon)} <i>CR</i></strong></div></div><button className="reset-btn" onClick={resetCredits}>Reset demo</button></section>
+      <section className="stats-row"><div className="stat"><span className="stat-icon"><Wallet size={17}/></span><div><small>YOUR BALANCE</small><strong>{fmt(credits)} <i>CR</i></strong></div></div><div className="stat"><span className="stat-icon"><Activity size={17}/></span><div><small>ROUNDS PLAYED</small><strong>{history.length.toString().padStart(2,"0")}</strong></div></div><div className="stat"><span className="stat-icon"><Sparkles size={17}/></span><div><small>TOTAL WON</small><strong>{fmt(totalWon)} <i>CR</i></strong></div></div><span className={apiReady ? "api-state connected" : "api-state"}>{apiReady ? "● SERVER CONNECTED" : "○ CONNECTING API"}</span></section>
 
       <section className="section-head" id="games"><div><div className="eyebrow">THE ARCADE</div><h2>Choose your <span>game.</span></h2></div><button className="view-all">All games <ChevronDown size={15}/></button></section>
       <section className="game-layout">
@@ -71,12 +81,12 @@ export default function App() {
           <div className="game-card-top"><span className="tag"><Zap size={12}/> FEATURED</span><span className="game-number">01 / ORIGINAL</span></div>
           <div className="game-visual"><div className="visual-glow"/><div className="reel-frame">{reels.map((r,i)=><div className={spinning ? "reel spinning" : "reel"} key={i}>{r}</div>)}</div><div className="visual-label">NEBULA <b>REELS</b></div><div className="visual-sub">A COSMIC ARCADE ORIGINAL</div></div>
           <div className="game-info"><div><h3>Nebula Reels</h3><p>Match the symbols. Catch the cosmic streak.</p></div><span className="online"><i/> DEMO LIVE</span></div>
-          <div className="game-controls"><div className="bet-control"><label>BET AMOUNT</label><div className="bet-stepper"><button onClick={() => setBet(v => Math.max(50, v-50))} disabled={spinning}>−</button><strong>{fmt(bet)} <small>CR</small></strong><button onClick={() => setBet(v => Math.min(1000, v+50))} disabled={spinning}>+</button></div><div className="bet-presets">{[100,250,500,1000].map(v=><button className={bet===v?"selected":""} key={v} onClick={()=>setBet(v)} disabled={spinning}>{v}</button>)}</div></div><button className="spin-btn" onClick={spin} disabled={spinning || credits < bet}>{spinning ? <><span className="loader"/> SPINNING</> : <><Sparkles size={17}/> SPIN NOW</>}</button></div>
+          <div className="game-controls"><div className="bet-control"><label>BET AMOUNT</label><div className="bet-stepper"><button onClick={() => setBet(v => Math.max(50, v-50))} disabled={spinning}>−</button><strong>{fmt(bet)} <small>CR</small></strong><button onClick={() => setBet(v => Math.min(1000, v+50))} disabled={spinning}>+</button></div><div className="bet-presets">{[100,250,500,1000].map(v=><button className={bet===v?"selected":""} key={v} onClick={()=>setBet(v)} disabled={spinning}>{v}</button>)}</div></div><button className="spin-btn" onClick={spin} disabled={!apiReady || spinning || credits < bet}>{spinning ? <><span className="loader"/> SPINNING</> : <><Sparkles size={17}/> SPIN NOW</>}</button></div>
           <div className="game-note"><span>{notice}</span><button onClick={()=>setSound(!sound)} aria-label="Toggle sound">{sound?<Volume2 size={16}/>:<VolumeX size={16}/>}</button></div>
         </article>
         <aside className="side-column">
           <div className="side-card coming"><div className="coming-icon">✧</div><span className="tag muted">COMING SOON</span><h3>Midnight<br/>Fortune</h3><p>Something mysterious is on its way.</p><div className="progress"><i/></div><small>IN DEVELOPMENT</small></div>
-          <div className="side-card rewards" id="rewards"><div className="reward-icon"><Crown size={20}/></div><div><small>ARCADE PERK</small><h3>Daily Drop</h3><p>Virtual credits for your next session.</p><button onClick={claimDaily} disabled={dailyClaimed}>{dailyClaimed ? "Claimed today ✓" : "Claim +250 CR"} <span>↗</span></button></div></div>
+          <div className="side-card rewards" id="rewards"><div className="reward-icon"><Crown size={20}/></div><div><small>ARCADE PERK</small><h3>Daily Drop</h3><p>Virtual credits for your next session.</p><button onClick={claimDaily} disabled={!apiReady || dailyClaimed}>{dailyClaimed ? "Claimed today ✓" : "Claim +250 CR"} <span>↗</span></button></div></div>
         </aside>
       </section>
 
