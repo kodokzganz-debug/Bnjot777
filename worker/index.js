@@ -105,7 +105,7 @@ export default {
         return fail("Wager must be 50-1000 credits in steps of 50", 400, origin);
       }
 
-      const symbols = ["☄", "🌙", "🪐", "💎", "👑", "✦"];
+      const symbols = ["●", "🀄", "發", "中", "八", "竹"];
       const grid = Array.from({length: 3}, () =>
         Array.from({length: 5}, () => symbols[randomIndex(symbols.length)])
       );
@@ -113,7 +113,7 @@ export default {
         [0,0,0,0,0], [1,1,1,1,1], [2,2,2,2,2],
         [0,1,2,1,0], [2,1,0,1,2]
       ];
-      const multipliers = {"☄": 2, "🌙": 3, "🪐": 4, "💎": 6, "👑": 10, "✦": 12};
+      const multipliers = {"●": 2, "🀄": 3, "發": 4, "中": 6, "八": 8, "竹": 10};
       const wins = [];
       let payout = 0;
       for (let lineIndex = 0; lineIndex < paylines.length; lineIndex++) {
@@ -135,13 +135,13 @@ export default {
       const payoutId = id();
       const statements = [
         db.prepare("UPDATE wallets SET balance = balance - ?, updated_at = datetime('now') WHERE player_id = ? AND balance >= ?").bind(wager, playerId, wager),
-        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'wager', 'Nebula Reels virtual spin' WHERE changes() = 1").bind(debitId, playerId, -wager),
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'wager', 'Mahjong Matrix virtual spin' WHERE changes() = 1").bind(debitId, playerId, -wager),
         db.prepare("INSERT INTO game_sessions (id, player_id, game_id, wager, payout, result_json) SELECT ?, ?, 'game-nebula-reels', ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)").bind(sessionId, playerId, wager, payout, JSON.stringify({ grid, wins }), debitId)
       ];
       if (payout > 0) {
         statements.push(
           db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ? AND EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payout, playerId, sessionId),
-          db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'payout', 'Nebula Reels virtual payout' WHERE EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payoutId, playerId, payout, sessionId)
+          db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'payout', 'Mahjong Matrix virtual payout' WHERE EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payoutId, playerId, payout, sessionId)
         );
       }
       const results = await db.batch(statements);
