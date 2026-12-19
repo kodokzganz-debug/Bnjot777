@@ -96,3 +96,22 @@ html{scroll-padding-top:75px}body{background:#f6f6f4;color:#252525}
 
 /* Prevent the shared catalogue class from adding duplicate top spacing to the app shell. */
 .app-shell.pp-catalog{padding-top:0}
+
+/* BNJOT Mahjong Matrix featured game skin */
+.mahjong-console{background:linear-gradient(145deg,#4b171b,#8e2827 45%,#3a1518)!important;border:5px solid #c99b43!important;box-shadow:inset 0 0 0 2px #f2d27a,0 12px 35px #3b151733!important;padding:18px!important}
+.mahjong-console .console-top{color:#f5d98e;border-color:#d9aa55}
+.mahjong-stage{background:radial-gradient(ellipse at 50% 25%,#fff6c6,#e9c56e 55%,#a64d2d)!important;border:3px solid #d5a64a!important;padding:20px!important}
+.mahjong-machine{width:min(100%,680px);background:linear-gradient(160deg,#b52d46,#681526 48%,#3d1520)!important;border:5px solid #e2bd65!important;border-radius:22px!important;box-shadow:inset 0 0 0 3px #7a311f,0 10px 22px #35131b88!important;padding:15px!important}
+.mahjong-machine .slot-topline{color:#ffe8a0;border-color:#d8ad54}
+.mahjong-machine .slot-grid{gap:6px;padding:9px;background:linear-gradient(145deg,#b17c36,#f3d889,#93602d);border-radius:12px}
+.mahjong-machine .slot-row{gap:6px}
+.mahjong-machine .slot-cell{height:clamp(66px,11vw,112px);border-radius:12px;background:linear-gradient(145deg,#fffef5,#e8e3d2)!important;border:2px solid #c8bda2!important;color:#236a38!important;font-family:Georgia,serif;font-size:clamp(25px,4vw,43px);font-weight:800;text-shadow:0 1px 0 #fff,0 2px 1px #8b8069;box-shadow:0 4px 0 #92734a,0 6px 8px #3b201b55!important}
+.mahjong-machine .slot-cell:nth-child(3n){color:#a92f35!important}
+.mahjong-machine .slot-cell:nth-child(3n+2){color:#4843a0!important}
+.mahjong-machine .slot-cell.hit{outline:3px solid #ffe48b;box-shadow:0 0 18px #fff2a8,0 4px 0 #92734a!important}
+.mahjong-machine .slot-paylines{color:#ffe9ad;border-color:#d8ad54}
+.mahjong-controls{align-items:center}
+.mahjong-spin{background:radial-gradient(circle at 35% 25%,#fff1b0,#dba73b 48%,#8e4a19)!important;border:4px solid #f5d77c!important;color:#4c1a18!important;border-radius:50%!important;width:112px;height:112px;justify-content:center;font-size:15px;box-shadow:0 6px 0 #6b321c,0 9px 18px #24100c66!important}
+.mahjong-spin:disabled{opacity:.55}
+.mahjong-console .game-note{background:#32171b;color:#f3dca1}
+@media(max-width:760px){.mahjong-console{padding:9px!important;border-width:3px!important}.mahjong-stage{padding:7px!important}.mahjong-machine{padding:7px!important;border-width:3px!important;border-radius:14px!important}.mahjong-machine .slot-grid,.mahjong-machine .slot-row{gap:4px}.mahjong-machine .slot-cell{height:clamp(61px,18vw,86px);font-size:clamp(23px,7vw,34px);border-radius:8px}.mahjong-spin{width:82px;height:82px;font-size:12px}.mahjong-controls{gap:10px}}
