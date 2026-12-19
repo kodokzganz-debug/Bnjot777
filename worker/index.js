@@ -95,7 +95,7 @@ export default {
       return response({ ok: true, bonus: DAILY_BONUS, balance: wallet.balance }, 200, origin);
     }
 
-    if (request.method === "POST" && url.pathname === "/api/spin") {
+    if (request.method === "POST" && (url.pathname === "/api/spin" || url.pathname === "/api/slots/spin")) {
       const body = await readBody(request);
       const playerId = body && body.playerId;
       const wager = Number(body && body.wager);
@@ -104,35 +104,52 @@ export default {
         return fail("Wager must be 50-1000 credits in steps of 50", 400, origin);
       }
 
-      const symbols = [randomSymbol(), randomSymbol(), randomSymbol()];
-      const triple = symbols[0] === symbols[1] && symbols[1] === symbols[2];
-      const pair = symbols[0] === symbols[1] || symbols[1] === symbols[2];
-      const payout = triple ? wager * 8 : pair ? wager * 2 : 0;
+      const symbols = ["☄", "🌙", "🪐", "💎", "👑", "✦"];
+      const grid = Array.from({length: 3}, () =>
+        Array.from({length: 5}, () => symbols[randomIndex(symbols.length)])
+      );
+      const paylines = [
+        [0,0,0,0,0], [1,1,1,1,1], [2,2,2,2,2],
+        [0,1,2,1,0], [2,1,0,1,2]
+      ];
+      const multipliers = {"☄": 2, "🌙": 3, "🪐": 4, "💎": 6, "👑": 10, "✦": 12};
+      const wins = [];
+      let payout = 0;
+      for (let lineIndex = 0; lineIndex < paylines.length; lineIndex++) {
+        const line = paylines[lineIndex];
+        const first = grid[line[0]][0];
+        let count = 1;
+        while (count < 5 && grid[line[count]][count] === first) count++;
+        if (count >= 3) {
+          const multiplier = count === 3 ? 2 : count === 4 ? 5 : 12;
+          const lineWin = wager * multiplier * (multipliers[first] / 4);
+          const amount = Math.floor(lineWin);
+          payout += amount;
+          wins.push({ line: lineIndex + 1, symbol: first, count, payout: amount });
+        }
+      }
+
       const sessionId = id();
       const debitId = id();
       const payoutId = id();
-
-      // D1 batch runs as one transaction. Every follow-up write is gated by
-      // changes() or the debit ledger marker, preventing partial game writes.
       const statements = [
         db.prepare("UPDATE wallets SET balance = balance - ?, updated_at = datetime('now') WHERE player_id = ? AND balance >= ?").bind(wager, playerId, wager),
-        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'wager', 'Nebula Reels demo wager' WHERE changes() = 1").bind(debitId, playerId, -wager),
-        db.prepare("INSERT INTO game_sessions (id, player_id, game_id, wager, payout, result_json) SELECT ?, ?, 'game-nebula-reels', ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)").bind(sessionId, playerId, wager, payout, JSON.stringify({ symbols, multiplier: triple ? 8 : pair ? 2 : 0 }), debitId)
+        db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'wager', 'Nebula Reels virtual spin' WHERE changes() = 1").bind(debitId, playerId, -wager),
+        db.prepare("INSERT INTO game_sessions (id, player_id, game_id, wager, payout, result_json) SELECT ?, ?, 'game-nebula-reels', ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)").bind(sessionId, playerId, wager, payout, JSON.stringify({ grid, wins }), debitId)
       ];
       if (payout > 0) {
         statements.push(
           db.prepare("UPDATE wallets SET balance = balance + ?, updated_at = datetime('now') WHERE player_id = ? AND EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payout, playerId, sessionId),
-          db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'payout', 'Nebula Reels demo payout' WHERE EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payoutId, playerId, payout, sessionId)
+          db.prepare("INSERT INTO wallet_transactions (id, player_id, amount, transaction_type, description) SELECT ?, ?, ?, 'payout', 'Nebula Reels virtual payout' WHERE EXISTS (SELECT 1 FROM game_sessions WHERE id = ?)").bind(payoutId, playerId, payout, sessionId)
         );
       }
-
       const results = await db.batch(statements);
       if (!results[0].meta || results[0].meta.changes !== 1) {
         const exists = await db.prepare("SELECT 1 AS ok FROM wallets WHERE player_id = ?").bind(playerId).first();
         return exists ? fail("Insufficient virtual credits", 409, origin) : fail("Player not found", 404, origin);
       }
       const updated = await db.prepare("SELECT balance FROM wallets WHERE player_id = ?").bind(playerId).first();
-      return response({ ok: true, session: { id: sessionId, symbols, wager, payout }, balance: updated.balance }, 200, origin);
+      return response({ ok: true, session: { id: sessionId, grid, wins, wager, payout }, balance: updated.balance }, 200, origin);
     }
 
     return fail("Route not found", 404, origin);
