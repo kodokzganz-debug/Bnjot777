@@ -106,12 +106,12 @@ export default {
       }
 
       const symbols = ["●", "🀄", "發", "中", "八", "竹"];
-      const grid = Array.from({length: 3}, () =>
+      const grid = Array.from({length: 5}, () =>
         Array.from({length: 5}, () => symbols[randomIndex(symbols.length)])
       );
       const paylines = [
-        [0,0,0,0,0], [1,1,1,1,1], [2,2,2,2,2],
-        [0,1,2,1,0], [2,1,0,1,2]
+        [0,0,0,0,0], [1,1,1,1,1], [2,2,2,2,2], [3,3,3,3,3], [4,4,4,4,4],
+        [0,1,2,3,4], [4,3,2,1,0]
       ];
       const multipliers = {"●": 2, "🀄": 3, "發": 4, "中": 6, "八": 8, "竹": 10};
       const wins = [];
