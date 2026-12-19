@@ -9,7 +9,7 @@ const STARTING_CREDITS = 10000;
 
 function response(data, status = 200, origin = "") {
   const allowedOrigin = CORS_ORIGINS.has(origin) ? origin : "https://kodokzganz-debug.github.io";
-  return new Response(JSON.stringify(data), {
+  return new Response(status === 204 ? null : JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
